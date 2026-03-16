@@ -113,30 +113,65 @@ ip_address="$(get_ip_addresses)"
 
 
 printf "\n"
-printf "────────────────────────────────────────────────────\n"
 
-# 可调：左侧数值列宽度
 LEFT_VALUE_WIDTH=18
 
-# 系统负载 + 运行时间
-printf "%-12s \e[92m%-${LEFT_VALUE_WIDTH}s\e[0m    %-10s \e[92m%s\e[0m\n" \
+cpu_info="$(/sbin/cpuinfo | cut -d ' ' -f -4)"
+
+# 先生成“纯文本行”，用于计算最长宽度
+line1=$(printf "%-12s %-18s    %-10s %s" \
+  "系统负载 :" "$load" \
+  "运行时间 :" "$time")
+
+line2=$(printf "%-12s %-18s    %-10s %s" \
+  "内存已用 :" "${memory_usage}% of ${memory_total}MB" \
+  "IP 地址 :" "$ip_address")
+
+line4=$(printf "%-12s %-18s    %-10s %s" \
+  "系统存储 :" "${root_usage}% of ${root_total}" \
+  "CPU 信息 :" "$cpu_info")
+
+if [[ -n "$swap_total" && "$swap_total" != "0" ]]; then
+  line3=$(printf "%-12s %-18s" \
+    "交换内存 :" "${swap_usage}% of ${swap_total}MB")
+else
+  line3=""
+fi
+
+# 计算最长行长度
+max_len=0
+for line in "$line1" "$line2" "$line3" "$line4"; do
+  [ -z "$line" ] && continue
+  len=$(printf "%s" "$line" | awk '{print length}')
+  [ "$len" -gt "$max_len" ] && max_len="$len"
+done
+
+max_len=$((max_len + 2))
+
+# 生成横线
+separator=""
+i=1
+while [ "$i" -le "$max_len" ]; do
+  separator="${separator}─"
+  i=$((i + 1))
+done
+
+# 正式输出（带颜色）
+printf "%-12s \e[92m%-18s\e[0m    %-10s \e[92m%s\e[0m\n" \
   "系统负载 :" "$load" \
   "运行时间 :" "$time"
 
-# 内存已用 + IP 地址
-printf "%-12s \e[92m%-${LEFT_VALUE_WIDTH}s\e[0m    %-10s \e[92m%s\e[0m\n" \
+printf "%-12s \e[92m%-18s\e[0m    %-10s \e[92m%s\e[0m\n" \
   "内存已用 :" "${memory_usage}% of ${memory_total}MB" \
   "IP 地址 :" "$ip_address"
 
-# 交换内存
 if [[ -n "$swap_total" && "$swap_total" != "0" ]]; then
-  printf "%-12s \e[92m%-${LEFT_VALUE_WIDTH}s\e[0m\n" \
+  printf "%-12s \e[92m%-18s\e[0m\n" \
     "交换内存 :" "${swap_usage}% of ${swap_total}MB"
 fi
 
-# 系统存储 + CPU 信息
-printf "%-12s \e[92m%-${LEFT_VALUE_WIDTH}s\e[0m    %-10s \e[92m%s\e[0m\n" \
+printf "%-12s \e[92m%-18s\e[0m    %-10s \e[92m%s\e[0m\n" \
   "系统存储 :" "${root_usage}% of ${root_total}" \
-  "CPU 信息 :" "$(/sbin/cpuinfo | cut -d ' ' -f -4)"
+  "CPU 信息 :" "$cpu_info"
 
-printf "────────────────────────────────────────────────────\n"
+printf "%s\n" "$separator"
